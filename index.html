@@ -90,6 +90,13 @@ table.quinz td.valor:last-child{font-weight:600;min-width:150px}
 input[type=email],input[type=password]{font:inherit;color:var(--tinta);background:var(--fundo);border:1px solid var(--linha);border-radius:7px;padding:8px 10px;width:100%}
 button.link{background:none;border:0;padding:4px 0;color:var(--acento);font-weight:500;align-self:flex-start;text-decoration:underline}
 .conta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.fundo-modal{position:fixed;inset:0;background:rgba(10,14,20,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;padding:20px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.modal dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-variant-numeric:tabular-nums}
+.modal dt{color:var(--suave);font-size:13px}
+.modal dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.modal .acoes{justify-content:flex-end}
+button.perigo{background:var(--erro);border-color:var(--erro);color:#fff}
 </style>
 </head>
 <body>
@@ -113,7 +120,7 @@ const app = document.getElementById("app");
 const CHAVE_LOCAL = "controle-entregas-v1";
 let auth = null, db = null, usuario = null, pararEscuta = null;
 let entregas = [], carregado = false, sincronia = "", desfeito = null;
-let filtroMes = "", editando = null, msgImport = "", todasQ = false, migracaoFeita = false;
+let filtroMes = "", editando = null, msgImport = "", todasQ = false, migracaoFeita = false, confirmarId = null;
 
 if (!firebaseConfig || !firebaseConfig.apiKey) {
   app.innerHTML = '<div class="login cartao"><h1>Controle de Entregas</h1><p class="erro">Configuração do Firebase pendente. Preencha firebaseConfig no código.</p></div>';
@@ -290,11 +297,38 @@ function desenhar() {
         : '<p class="vazio">' + (entregas.length ? 'Nenhuma entrega neste mês.' : 'Nenhuma entrega registrada. Use o formulário para lançar a primeira ou importe um CSV.') + '</p>')
     + '</section>'
     + '</div>'
+    + janelaConfirmacao()
     + (desfeito ? '<div class="toast" role="status"><span>Entrega excluída.</span><button class="leve" id="desfazer">Desfazer</button></div>' : '');
 
   previa();
   if (foco) { const el = document.getElementById(foco); if (el) el.focus(); }
+  if (confirmarId && !/^conf-/.test(document.activeElement && document.activeElement.id || "")) { const b = document.getElementById("conf-cancelar"); if (b) b.focus(); }
 }
+
+// Trava de exclusão: nada é apagado sem confirmar nesta janela.
+function janelaConfirmacao() {
+  const e = confirmarId && entregas.find((x) => x.id === confirmarId);
+  if (!e) { confirmarId = null; return ""; }
+  return '<div class="fundo-modal"><div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="conf-titulo" aria-describedby="conf-texto">'
+    + '<h2 id="conf-titulo">Excluir esta entrega?</h2>'
+    + '<dl id="conf-texto"><dt>Data</dt><dd>' + dataBR(e.data) + '</dd><dt>Pacotes</dt><dd>' + qtdDe(e).toLocaleString("pt-BR") + '</dd><dt>Total</dt><dd>' + reais(totalDe(e)) + '</dd>'
+    + (e.obs ? '<dt>Observação</dt><dd>' + esc(e.obs) + '</dd>' : '') + '</dl>'
+    + '<p class="estado">Ela sai do balanço e de todos os seus aparelhos.</p>'
+    + '<div class="acoes"><button type="button" id="conf-cancelar">Cancelar</button><button type="button" class="perigo" id="conf-excluir">Excluir entrega</button></div>'
+    + '</div></div>';
+}
+function excluirConfirmado() {
+  const id = confirmarId, e = entregas.find((x) => x.id === id);
+  confirmarId = null;
+  if (!e) { desenhar(); return; }
+  const copia = { ...e }; delete copia.id;
+  desfeito = { id: id, dados: copia };
+  if (editando === id) { editando = null; app.innerHTML = ""; }
+  deleteDoc(doc(colecao(), id)).catch(falhou);
+  const ref = desfeito; setTimeout(() => { if (desfeito === ref) { desfeito = null; desenhar(); } }, 8000);
+  desenhar();
+}
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && confirmarId) { confirmarId = null; desenhar(); } });
 
 function previa() {
   const t = document.getElementById("f-total"); if (!t) return;
@@ -344,15 +378,11 @@ app.addEventListener("click", async (ev) => {
   else if (t.id === "sair") signOut(auth);
   else if (t.dataset.editar) { editando = t.dataset.editar; app.innerHTML = ""; desenhar(); document.getElementById("f-qtd").focus(); }
   else if (t.dataset.excluir) {
-    const id = t.dataset.excluir, e = entregas.find((x) => x.id === id);
-    if (!e) return;
-    const copia = { ...e }; delete copia.id;
-    desfeito = { id: id, dados: copia };
-    if (editando === id) { editando = null; app.innerHTML = ""; }
-    deleteDoc(doc(colecao(), id)).catch(falhou);
-    const ref = desfeito; setTimeout(() => { if (desfeito === ref) { desfeito = null; desenhar(); } }, 8000);
-    desenhar();
+    confirmarId = t.dataset.excluir; desenhar();
+    const b = document.getElementById("conf-cancelar"); if (b) b.focus();
   }
+  else if (t.id === "conf-cancelar") { confirmarId = null; desenhar(); }
+  else if (t.id === "conf-excluir") excluirConfirmado();
   else if (t.id === "desfazer" && desfeito) { const d = desfeito; desfeito = null; setDoc(doc(colecao(), d.id), d.dados).catch(falhou); desenhar(); }
   else if (t.id === "cancelar") { editando = null; app.innerHTML = ""; desenhar(); }
   else if (t.id === "todas-q") { todasQ = !todasQ; desenhar(); }
