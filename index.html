@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Entregas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: resumo no topo, formulário fixo à esquerda, lista filtrável à direita; empilha em uma coluna no celular. */
+:root{
+  --fundo:#eef1f5; --superficie:#ffffff; --tinta:#18212d; --suave:#5a6676; --linha:#d5dbe3;
+  --acento:#2f48c9; --acento-tinta:#ffffff; --erro:#b93a34;
+  --f-titulo:"Archivo","Segoe UI",system-ui,sans-serif;
+  --f-corpo:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --fundo:#12161d; --superficie:#1b212b; --tinta:#e8ecf2; --suave:#9aa6b6; --linha:#303a48;
+    --acento:#8497ff; --acento-tinta:#0e1330; --erro:#f28b84;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --fundo:#12161d; --superficie:#1b212b; --tinta:#e8ecf2; --suave:#9aa6b6; --linha:#303a48;
+  --acento:#8497ff; --acento-tinta:#0e1330; --erro:#f28b84;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--fundo);color:var(--tinta);font-family:var(--f-corpo);font-size:15px;line-height:1.45}
+.pagina{max-width:1080px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+h1{font-family:var(--f-titulo);font-size:26px;font-weight:700;margin:0;letter-spacing:-.01em}
+h2{font-family:var(--f-titulo);font-size:16px;font-weight:600;margin:0}
+.estado{font-size:13px;color:var(--suave)}
+.cartao{background:var(--superficie);border:1px solid var(--linha);border-radius:10px;padding:16px}
+.resumo{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.num{display:flex;flex-direction:column;gap:2px;padding:12px 14px;background:var(--superficie);border:1px solid var(--linha);border-radius:10px;min-width:0}
+.num.total{border-left:4px solid var(--acento)}
+.num b{font-family:var(--f-titulo);font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2;overflow-wrap:anywhere}
+.num span{font-size:13px;color:var(--suave)}
+.corpo{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+form{display:flex;flex-direction:column;gap:12px}
+label{font-size:13px;font-weight:500;color:var(--suave)}
+.campo{display:flex;flex-direction:column;gap:4px}
+input[type=text],input[type=date],textarea,select{font:inherit;color:var(--tinta);background:var(--fundo);border:1px solid var(--linha);border-radius:7px;padding:8px 10px;width:100%}
+textarea{resize:vertical;min-height:60px}
+.moeda{display:flex;align-items:center;gap:8px}
+.moeda span{color:var(--suave);font-weight:500}
+button{font:inherit;font-weight:600;border-radius:7px;padding:8px 14px;cursor:pointer;border:1px solid var(--linha);background:var(--superficie);color:var(--tinta)}
+button.principal{background:var(--acento);border-color:var(--acento);color:var(--acento-tinta)}
+button.leve{padding:4px 8px;font-size:13px;font-weight:500}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.acoes{display:flex;gap:8px;flex-wrap:wrap}
+.erro{color:var(--erro);font-size:13px;min-height:1em}
+.lista-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filtros select{width:auto}
+.tabela{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--linha)}
+td{padding:10px 8px;border-bottom:1px solid var(--linha);vertical-align:top}
+td.data{font-variant-numeric:tabular-nums;white-space:nowrap}
+th.valor,td.valor{text-align:right}
+td.valor{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+td.desc{color:var(--suave);min-width:120px}
+td.unit{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.previa{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px;border-radius:7px;background:var(--fundo);color:var(--suave);font-size:13px}
+.previa b{font-family:var(--f-titulo);font-size:18px;color:var(--tinta);font-variant-numeric:tabular-nums}
+td.botoes{white-space:nowrap;text-align:right}
+.ex{font-size:11px;font-weight:600;color:var(--suave);border:1px dashed var(--linha);border-radius:4px;padding:0 5px;margin-left:6px}
+.aviso{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 14px;border:1px dashed var(--linha);border-radius:10px;color:var(--suave);font-size:14px}
+.msg{margin:0 0 12px;padding:8px 12px;border-radius:7px;background:var(--fundo);font-size:14px}
+table.quinz td small{display:block;color:var(--suave);font-size:13px;font-variant-numeric:tabular-nums}
+table.quinz tr.atual td{background:var(--fundo)}
+table.quinz td.valor{font-weight:500}
+table.quinz td.valor:last-child{font-weight:600;min-width:150px}
+.tag{font-size:11px;font-weight:600;color:var(--acento);border:1px solid var(--acento);border-radius:999px;padding:0 7px;margin-left:8px;vertical-align:1px}
+.trilho{height:6px;border-radius:3px;background:var(--linha);margin-top:6px;overflow:hidden}
+.trilho i{display:block;height:100%;background:var(--acento);border-radius:3px;margin-left:auto}
+.vazio{color:var(--suave);padding:20px 8px;text-align:center}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--tinta);color:var(--fundo);padding:10px 14px;border-radius:8px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px)}
+.toast button{background:transparent;color:inherit;border-color:currentColor}
+@media (max-width:820px){.corpo{grid-template-columns:1fr}}
+@media (max-width:620px){.resumo{grid-template-columns:repeat(2,1fr)}}
+.login{max-width:400px;margin:8vh auto 0;display:flex;flex-direction:column;gap:12px}
+.login form{gap:12px}
+.login .acoes button{flex:1}
+input[type=email],input[type=password]{font:inherit;color:var(--tinta);background:var(--fundo);border:1px solid var(--linha);border-radius:7px;padding:8px 10px;width:100%}
+button.link{background:none;border:0;padding:4px 0;color:var(--acento);font-weight:500;align-self:flex-start;text-decoration:underline}
+.conta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+</style>
+</head>
+<body>
+<div class="pagina" id="app"><p class="estado">Carregando…</p></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// Configuração do projeto Firebase (não é segredo: quem protege os dados são o login e as regras do Firestore).
+const firebaseConfig = {
+  apiKey: "AIzaSyANOfI-n4gb_eN-zZNpWx18MfQuiVDuqdI",
+  authDomain: "controle-entregas-a8b4b.firebaseapp.com",
+  projectId: "controle-entregas-a8b4b",
+  storageBucket: "controle-entregas-a8b4b.firebasestorage.app",
+  messagingSenderId: "961695618649",
+  appId: "1:961695618649:web:f363217e61205ff3654348"
+};
+
+const app = document.getElementById("app");
+const CHAVE_LOCAL = "controle-entregas-v1";
+let auth = null, db = null, usuario = null, pararEscuta = null;
+let entregas = [], carregado = false, sincronia = "", desfeito = null;
+let filtroMes = "", editando = null, msgImport = "", todasQ = false, migracaoFeita = false;
+
+if (!firebaseConfig || !firebaseConfig.apiKey) {
+  app.innerHTML = '<div class="login cartao"><h1>Controle de Entregas</h1><p class="erro">Configuração do Firebase pendente. Preencha firebaseConfig no código.</p></div>';
+} else {
+  const fb = initializeApp(firebaseConfig);
+  auth = getAuth(fb);
+  db = initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  setPersistence(auth, browserLocalPersistence).catch(() => {});
+  telaLogin("Carregando…");
+  onAuthStateChanged(auth, (u) => {
+    if (pararEscuta) { pararEscuta(); pararEscuta = null; }
+    usuario = u; entregas = []; carregado = false; editando = null; desfeito = null; msgImport = "";
+    if (!u) { telaLogin(""); return; }
+    desenhar();
+    pararEscuta = onSnapshot(colecao(), { includeMetadataChanges: true }, (snap) => {
+      entregas = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      carregado = true;
+      sincronia = snap.metadata.hasPendingWrites ? "Enviando…" : snap.metadata.fromCache ? "Sem conexão: as alterações serão enviadas ao reconectar" : "Sincronizado";
+      desenhar();
+    }, (e) => { sincronia = "Erro ao ler os dados (" + (e.code || e.message) + ")"; desenhar(); });
+  });
+}
+
+function colecao() { return collection(db, "users", usuario.uid, "entregas"); }
+
+// ---------- utilidades ----------
+function hoje() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function dataBR(s) { const p = s.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function mesNome(m) { const p = m.split("-"); return ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][+p[1] - 1] + "/" + p[0]; }
+function num(v) { return typeof v === "number" && isFinite(v) ? v : 0; }
+function qtdDe(e) { return typeof e.qtd === "number" ? e.qtd : 1; }
+function totalDe(e) { return Math.round(qtdDe(e) * num(e.valor) * 100) / 100; }
+function reais(v) { return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
+function decimal(v) { return v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function lerQtd(s) { s = String(s).replace(/[.\s]/g, ""); if (!/^\d+$/.test(s)) return NaN; return parseInt(s, 10); }
+// Aceita "1.234,56", "1234,56", "1234.56" e "R$ 80". Devolve null se vazio e NaN se inválido.
+function lerValor(s) {
+  s = String(s).replace(/[R$\s]/g, "");
+  if (!s) return null;
+  if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+  return Math.round(parseFloat(s) * 100) / 100;
+}
+function novoId() { return doc(colecao()).id; }
+
+// ---------- login ----------
+function telaLogin(aviso, erro) {
+  const email = (document.getElementById("l-email") || {}).value || "";
+  app.innerHTML =
+    '<div class="login cartao"><h1>Controle de Entregas</h1>'
+    + '<p class="estado">Entre para ver suas entregas em qualquer aparelho.</p>'
+    + '<form id="f-login" novalidate>'
+    + '<div class="campo"><label for="l-email">E-mail</label><input type="email" id="l-email" autocomplete="username" value="' + esc(email) + '"></div>'
+    + '<div class="campo"><label for="l-senha">Senha</label><input type="password" id="l-senha" autocomplete="current-password"></div>'
+    + '<div class="erro" role="alert">' + esc(erro || "") + '</div>'
+    + (aviso ? '<p class="msg" role="status">' + esc(aviso) + '</p>' : '')
+    + '<div class="acoes"><button type="submit" class="principal">Entrar</button><button type="button" id="l-criar">Criar conta</button></div>'
+    + '<button type="button" class="link" id="l-esqueci">Esqueci a senha</button>'
+    + '</form></div>';
+}
+function mensagemErro(e) {
+  const c = (e && e.code) || "";
+  if (/invalid-credential|wrong-password|user-not-found/.test(c)) return "E-mail ou senha incorretos.";
+  if (/invalid-email/.test(c)) return "E-mail inválido.";
+  if (/email-already-in-use/.test(c)) return "Já existe uma conta com este e-mail. Use Entrar.";
+  if (/weak-password/.test(c)) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (/too-many-requests/.test(c)) return "Muitas tentativas. Aguarde alguns minutos.";
+  if (/network/.test(c)) return "Sem conexão com a internet.";
+  if (/operation-not-allowed/.test(c)) return "Login por e-mail e senha não está ativado no Firebase.";
+  return "Não foi possível concluir (" + (c || "erro") + ").";
+}
+
+// ---------- quinzenas ----------
+function quinzenaDe(data) { return data.slice(0, 7) + (+data.slice(8, 10) <= 15 ? "-1" : "-2"); }
+function rotuloQ(k) {
+  const a = +k.slice(0, 4), m = +k.slice(5, 7), segunda = k.slice(8) === "2";
+  const ini = segunda ? 16 : 1, fim = segunda ? new Date(a, m, 0).getDate() : 15, mm = String(m).padStart(2, "0");
+  return { nome: (segunda ? "2ª" : "1ª") + " quinzena de " + mesNome(k.slice(0, 7)), periodo: String(ini).padStart(2, "0") + "/" + mm + " a " + fim + "/" + mm };
+}
+function balancoQuinzenal(lista) {
+  const mapa = {}, atual = quinzenaDe(hoje());
+  if (!filtroMes || filtroMes === atual.slice(0, 7)) mapa[atual] = { lanc: 0, pac: 0, total: 0 };
+  lista.forEach((e) => {
+    const k = quinzenaDe(e.data), q = mapa[k] || (mapa[k] = { lanc: 0, pac: 0, total: 0 });
+    q.lanc++; q.pac += qtdDe(e); q.total = Math.round((q.total + totalDe(e)) * 100) / 100;
+  });
+  const chaves = Object.keys(mapa).sort().reverse();
+  let maior = 0; chaves.forEach((k) => { if (mapa[k].total > maior) maior = mapa[k].total; });
+  const mostrar = todasQ ? chaves : chaves.slice(0, 6);
+  const linhas = mostrar.map((k) => {
+    const q = mapa[k], r = rotuloQ(k), pct = maior ? Math.max(q.total / maior * 100, q.total ? 2 : 0) : 0;
+    return '<tr' + (k === atual ? ' class="atual"' : '') + '><td><b>' + r.nome + '</b>' + (k === atual ? '<span class="tag">em andamento</span>' : '') + '<small>' + r.periodo + '</small></td>'
+      + '<td class="valor">' + q.lanc + '</td><td class="valor">' + q.pac.toLocaleString("pt-BR") + '</td>'
+      + '<td class="valor">' + reais(q.total) + '<div class="trilho" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i></div></td></tr>';
+  }).join("");
+  return '<section class="cartao"><div class="lista-topo"><h2>Balanço quinzenal</h2>'
+    + (chaves.length > 6 ? '<button class="leve" id="todas-q">' + (todasQ ? 'Mostrar só as 6 últimas' : 'Ver todas as ' + chaves.length + ' quinzenas') + '</button>' : '')
+    + '</div>'
+    + (chaves.length ? '<div class="tabela"><table class="quinz"><thead><tr><th>Quinzena</th><th class="valor">Lançamentos</th><th class="valor">Pacotes</th><th class="valor">Total</th></tr></thead><tbody>' + linhas + '</tbody></table></div>'
+      : '<p class="vazio">Sem entregas no período.</p>')
+    + '</section>';
+}
+
+// ---------- tela principal ----------
+function visiveis() {
+  return entregas.filter((e) => e.data && (!filtroMes || e.data.slice(0, 7) === filtroMes))
+    .sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0));
+}
+function lerForm() {
+  const d = document.getElementById("f-data"); if (!d) return null;
+  return { data: d.value, qtd: document.getElementById("f-qtd").value, valor: document.getElementById("f-valor").value, obs: document.getElementById("f-obs").value };
+}
+function locaisPendentes() {
+  if (migracaoFeita) return [];
+  try {
+    const l = JSON.parse(localStorage.getItem(CHAVE_LOCAL) || "null");
+    return (l && l.entregas || []).filter((e) => !e.ex && e.data);
+  } catch (e) { return []; }
+}
+
+function desenhar() {
+  if (!usuario) return;
+  const foco = document.activeElement && document.activeElement.id;
+  const rascunho = lerForm();
+  const lista = visiveis(), n = lista.length;
+  let total = 0, pacotes = 0;
+  lista.forEach((e) => { total += totalDe(e); pacotes += qtdDe(e); });
+  let ultimo = "", maisRecente = "";
+  entregas.forEach((e) => { const t = e.criadoEm && e.criadoEm.seconds ? String(e.criadoEm.seconds).padStart(12, "0") : e.data; if (typeof e.valor === "number" && t >= maisRecente) { maisRecente = t; ultimo = decimal(e.valor); } });
+  const meses = []; entregas.forEach((e) => { const m = (e.data || "").slice(0, 7); if (m && meses.indexOf(m) < 0) meses.push(m); }); meses.sort().reverse();
+  const ed = editando && entregas.find((e) => e.id === editando);
+  const f = rascunho || (ed ? { data: ed.data, qtd: String(qtdDe(ed)), valor: typeof ed.valor === "number" ? decimal(ed.valor) : "", obs: ed.obs || "" } : { data: hoje(), qtd: "", valor: ultimo, obs: "" });
+  const locais = locaisPendentes();
+
+  const linhas = lista.map((e) =>
+    '<tr><td class="data">' + dataBR(e.data) + '</td><td class="valor">' + qtdDe(e).toLocaleString("pt-BR") + '</td>'
+    + '<td class="unit">' + (typeof e.valor === "number" ? reais(e.valor) : '—') + '</td>'
+    + '<td class="valor">' + reais(totalDe(e)) + '</td>'
+    + '<td class="desc">' + esc(e.obs || "") + '</td>'
+    + '<td class="botoes"><button class="leve" data-editar="' + e.id + '">Editar</button> <button class="leve" data-excluir="' + e.id + '">Excluir</button></td></tr>'
+  ).join("");
+
+  app.innerHTML =
+    '<header><h1>Controle de Entregas</h1><div class="conta"><span class="estado" id="estado">' + esc(sincronia) + '</span><span class="estado">' + esc(usuario.email || "") + '</span><button class="leve" id="sair">Sair</button></div></header>'
+    + (locais.length ? '<div class="aviso"><span>Encontrei ' + locais.length + ' entrega(s) salvas só neste navegador, da versão antiga.</span><button class="leve" id="migrar">Enviar para a nuvem</button></div>' : '')
+    + '<section class="resumo" aria-label="Resumo do período filtrado">'
+    + '<div class="num total"><b>' + reais(total) + '</b><span>Valor total</span></div>'
+    + '<div class="num"><b>' + pacotes.toLocaleString("pt-BR") + '</b><span>Pacotes entregues</span></div>'
+    + '<div class="num"><b>' + n + '</b><span>Lançamentos</span></div>'
+    + '<div class="num"><b>' + reais(pacotes ? total / pacotes : 0) + '</b><span>Valor médio por pacote</span></div>'
+    + '</section>'
+    + balancoQuinzenal(lista)
+    + '<div class="corpo">'
+    + '<section class="cartao"><form id="form" novalidate>'
+    + '<h2>' + (ed ? 'Editar entrega' : 'Nova entrega') + '</h2>'
+    + '<div class="campo"><label for="f-data">Data da entrega</label><input type="date" id="f-data" value="' + esc(f.data) + '"></div>'
+    + '<div class="campo"><label for="f-qtd">Quantidade de pacotes</label><input type="text" id="f-qtd" inputmode="numeric" maxlength="7" value="' + esc(f.qtd) + '" placeholder="Ex.: 40"></div>'
+    + '<div class="campo"><label for="f-valor">Valor por pacote</label><div class="moeda"><span>R$</span><input type="text" id="f-valor" inputmode="decimal" maxlength="16" value="' + esc(f.valor) + '" placeholder="0,00"></div></div>'
+    + '<div class="previa">Total da entrega <b id="f-total"></b></div>'
+    + '<div class="campo"><label for="f-obs">Observação (opcional)</label><textarea id="f-obs" maxlength="300">' + esc(f.obs) + '</textarea></div>'
+    + '<div class="erro" id="f-erro" role="alert"></div>'
+    + '<div class="acoes"><button type="submit" class="principal">' + (ed ? 'Salvar alteração' : 'Registrar entrega') + '</button>' + (ed ? '<button type="button" id="cancelar">Cancelar</button>' : '') + '</div>'
+    + '</form></section>'
+    + '<section class="cartao">'
+    + '<div class="lista-topo"><h2>Entregas registradas</h2><div class="filtros">'
+    + '<select id="fil-mes" aria-label="Filtrar por mês"><option value="">Todos os meses</option>' + meses.map((m) => '<option value="' + m + '"' + (m === filtroMes ? ' selected' : '') + '>' + mesNome(m) + '</option>').join("") + '</select>'
+    + '<button class="leve" id="importar">Importar CSV</button><input type="file" id="arq" accept=".csv,text/csv,text/plain" hidden>'
+    + '<button class="leve" id="exportar">Baixar CSV</button>'
+    + '</div></div>'
+    + (msgImport ? '<p class="msg" role="status">' + esc(msgImport) + '</p>' : '')
+    + (!carregado ? '<p class="vazio">Carregando suas entregas…</p>'
+      : n ? '<div class="tabela"><table><thead><tr><th>Data</th><th class="valor">Pacotes</th><th class="valor">Por pacote</th><th class="valor">Total</th><th>Observação</th><th></th></tr></thead><tbody>' + linhas + '</tbody></table></div>'
+        : '<p class="vazio">' + (entregas.length ? 'Nenhuma entrega neste mês.' : 'Nenhuma entrega registrada. Use o formulário para lançar a primeira ou importe um CSV.') + '</p>')
+    + '</section>'
+    + '</div>'
+    + (desfeito ? '<div class="toast" role="status"><span>Entrega excluída.</span><button class="leve" id="desfazer">Desfazer</button></div>' : '');
+
+  previa();
+  if (foco) { const el = document.getElementById(foco); if (el) el.focus(); }
+}
+
+function previa() {
+  const t = document.getElementById("f-total"); if (!t) return;
+  const q = lerQtd(document.getElementById("f-qtd").value), v = lerValor(document.getElementById("f-valor").value);
+  t.textContent = (!isNaN(q) && v !== null && !isNaN(v)) ? reais(Math.round(q * v * 100) / 100) : "—";
+}
+function falhou(e) { msgImport = "Não foi possível salvar: " + ((e && e.code) || "erro") + "."; desenhar(); }
+
+// ---------- eventos ----------
+app.addEventListener("input", (ev) => { if (ev.target.id === "f-qtd" || ev.target.id === "f-valor") previa(); });
+
+app.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (ev.target.id === "f-login") {
+    const email = document.getElementById("l-email").value.trim(), senha = document.getElementById("l-senha").value;
+    if (!email || !senha) { telaLogin("", "Informe e-mail e senha."); return; }
+    try { await signInWithEmailAndPassword(auth, email, senha); } catch (e) { telaLogin("", mensagemErro(e)); }
+    return;
+  }
+  const f = lerForm(), erro = document.getElementById("f-erro");
+  const v = lerValor(f.valor), q = lerQtd(f.qtd), obs = f.obs.trim().slice(0, 300);
+  if (!f.data) { erro.textContent = "Informe a data da entrega."; return; }
+  if (isNaN(q) || q < 1) { erro.textContent = "Informe a quantidade de pacotes (número inteiro, a partir de 1)."; return; }
+  if (v === null) { erro.textContent = "Informe o valor por pacote."; return; }
+  if (isNaN(v)) { erro.textContent = "Valor inválido. Use o formato 3,50."; return; }
+  const id = editando;
+  editando = null; app.innerHTML = "";
+  // Com a fila offline do Firestore a lista atualiza na hora; a promessa só termina quando o servidor confirma.
+  if (id) updateDoc(doc(colecao(), id), { data: f.data, qtd: q, valor: v, obs: obs }).catch(falhou);
+  else setDoc(doc(colecao(), novoId()), { data: f.data, qtd: q, valor: v, obs: obs, criadoEm: serverTimestamp() }).catch(falhou);
+  desenhar();
+});
+
+app.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("button"); if (!t) return;
+  if (t.id === "l-criar") {
+    const email = document.getElementById("l-email").value.trim(), senha = document.getElementById("l-senha").value;
+    if (!email || !senha) { telaLogin("", "Para criar a conta, preencha e-mail e uma senha de pelo menos 6 caracteres."); return; }
+    try { await createUserWithEmailAndPassword(auth, email, senha); } catch (e) { telaLogin("", mensagemErro(e)); }
+  }
+  else if (t.id === "l-esqueci") {
+    const email = document.getElementById("l-email").value.trim();
+    if (!email) { telaLogin("", "Digite seu e-mail e clique de novo em Esqueci a senha."); return; }
+    try { await sendPasswordResetEmail(auth, email); telaLogin("Se houver uma conta com este e-mail, enviamos um link para criar uma nova senha."); }
+    catch (e) { telaLogin("", mensagemErro(e)); }
+  }
+  else if (t.id === "sair") signOut(auth);
+  else if (t.dataset.editar) { editando = t.dataset.editar; app.innerHTML = ""; desenhar(); document.getElementById("f-qtd").focus(); }
+  else if (t.dataset.excluir) {
+    const id = t.dataset.excluir, e = entregas.find((x) => x.id === id);
+    if (!e) return;
+    const copia = { ...e }; delete copia.id;
+    desfeito = { id: id, dados: copia };
+    if (editando === id) { editando = null; app.innerHTML = ""; }
+    deleteDoc(doc(colecao(), id)).catch(falhou);
+    const ref = desfeito; setTimeout(() => { if (desfeito === ref) { desfeito = null; desenhar(); } }, 8000);
+    desenhar();
+  }
+  else if (t.id === "desfazer" && desfeito) { const d = desfeito; desfeito = null; setDoc(doc(colecao(), d.id), d.dados).catch(falhou); desenhar(); }
+  else if (t.id === "cancelar") { editando = null; app.innerHTML = ""; desenhar(); }
+  else if (t.id === "todas-q") { todasQ = !todasQ; desenhar(); }
+  else if (t.id === "importar") document.getElementById("arq").click();
+  else if (t.id === "exportar") exportar(t);
+  else if (t.id === "migrar") {
+    const linhas = locaisPendentes().map((e) => ({ data: e.data, qtd: qtdDe(e), valor: num(e.valor), obs: (e.obs || e.desc || "").slice(0, 300) }));
+    migracaoFeita = true;
+    gravarLote(linhas, "Entregas da versão antiga");
+  }
+});
+
+app.addEventListener("change", (ev) => {
+  if (ev.target.id === "fil-mes") { filtroMes = ev.target.value; desenhar(); }
+  if (ev.target.id === "arq" && ev.target.files[0]) {
+    const leitor = new FileReader();
+    leitor.onload = () => {
+      let texto;
+      try { texto = new TextDecoder("utf-8", { fatal: true }).decode(leitor.result); }
+      catch (e) { texto = new TextDecoder("windows-1252").decode(leitor.result); } // CSV salvo pelo Excel
+      importar(texto);
+    };
+    leitor.onerror = () => { msgImport = "Não foi possível ler o arquivo."; desenhar(); };
+    leitor.readAsArrayBuffer(ev.target.files[0]);
+  }
+});
+
+// ---------- importação / exportação ----------
+function chave(e) { return [e.data, qtdDe(e), num(e.valor), e.obs || ""].join("|"); }
+
+// Grava várias entregas de uma vez, ignorando as idênticas às que já existem.
+function gravarLote(novas, origem, extra) {
+  const existentes = {}; entregas.forEach((e) => { existentes[chave(e)] = true; });
+  let gravadas = 0, repetidas = 0, lote = writeBatch(db), noLote = 0;
+  const envios = [];
+  novas.forEach((e) => {
+    if (existentes[chave(e)]) { repetidas++; return; }
+    existentes[chave(e)] = true;
+    lote.set(doc(colecao(), novoId()), { ...e, criadoEm: serverTimestamp() });
+    gravadas++; noLote++;
+    if (noLote === 450) { envios.push(lote.commit()); lote = writeBatch(db); noLote = 0; }
+  });
+  if (noLote) envios.push(lote.commit());
+  Promise.all(envios).catch(falhou);
+  msgImport = origem + ": " + gravadas + (gravadas === 1 ? " entrega gravada" : " entregas gravadas")
+    + (repetidas ? ", " + repetidas + (repetidas === 1 ? " repetida ignorada" : " repetidas ignoradas") : "") + (extra || "") + ".";
+  filtroMes = "";
+  desenhar();
+}
+
+// Separa o texto em linhas e células, respeitando aspas. Separador ; , ou tab conforme o cabeçalho.
+function lerCSV(texto) {
+  texto = texto.replace(/^﻿/, "");
+  const prim = texto.split(/\r?\n/)[0] || "";
+  const sep = prim.indexOf(";") >= 0 ? ";" : prim.indexOf("\t") >= 0 ? "\t" : ",";
+  const linhas = []; let lin = [], cel = "", asp = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (asp) {
+      if (c === '"') { if (texto[i + 1] === '"') { cel += '"'; i++; } else asp = false; }
+      else cel += c;
+    }
+    else if (c === '"') asp = true;
+    else if (c === sep) { lin.push(cel); cel = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && texto[i + 1] === "\n") i++;
+      lin.push(cel); cel = ""; linhas.push(lin); lin = [];
+    }
+    else cel += c;
+  }
+  if (cel || lin.length) { lin.push(cel); linhas.push(lin); }
+  return linhas.filter((l) => l.some((x) => x.trim()));
+}
+function lerData(s) {
+  s = String(s).trim();
+  let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s), a, me, d;
+  if (m) { d = +m[1]; me = +m[2]; a = +m[3]; }
+  else if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s))) { a = +m[1]; me = +m[2]; d = +m[3]; }
+  else return null;
+  const dt = new Date(a, me - 1, d);
+  if (dt.getFullYear() !== a || dt.getMonth() !== me - 1 || dt.getDate() !== d) return null;
+  return a + "-" + String(me).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+}
+function importar(texto) {
+  const linhas = lerCSV(texto);
+  let col = { data: 0, qtd: 1, valor: 2, obs: -1 }, inicio = 0;
+  if (linhas.length && lerData(linhas[0][0]) === null) {            // primeira linha é cabeçalho
+    inicio = 1; col = { data: -1, qtd: -1, valor: -1, obs: -1 };
+    linhas[0].forEach((h, i) => {
+      h = h.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+      if (h === "data") col.data = i;
+      else if (/^(pacotes|quantidade|qtd)/.test(h)) col.qtd = i;
+      else if (/^valor/.test(h)) col.valor = i;
+      else if (/^obs/.test(h)) col.obs = i;
+    });
+    if (col.data < 0 || col.qtd < 0 || col.valor < 0) {
+      msgImport = "Arquivo não reconhecido. O CSV precisa das colunas Data, Pacotes e Valor por pacote."; desenhar(); return;
+    }
+  } else if (linhas.length) {
+    col.obs = linhas[0].length >= 5 ? 4 : 3;                          // sem cabeçalho: mesma ordem do arquivo exportado
+  }
+  const novas = [], erros = [];
+  for (let i = inicio; i < linhas.length; i++) {
+    const l = linhas[i], d = lerData(l[col.data] || ""), q = lerQtd(l[col.qtd] || ""), v = lerValor(l[col.valor] || "");
+    if (!d || isNaN(q) || q < 1 || v === null || isNaN(v)) { erros.push(i + 1); continue; }
+    novas.push({ data: d, qtd: q, valor: v, obs: col.obs >= 0 ? (l[col.obs] || "").trim().slice(0, 300) : "" });
+  }
+  const extra = erros.length ? ". " + erros.length + (erros.length === 1 ? " linha com erro" : " linhas com erro") + " (linha " + erros.slice(0, 8).join(", ") + (erros.length > 8 ? "…" : "") + "): confira data, pacotes e valor" : "";
+  gravarLote(novas, "Importação", extra);
+}
+function exportar(botao) {
+  const cel = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+  const csv = "﻿Data;Pacotes;Valor por pacote;Total;Observação\r\n" + visiveis().map((e) =>
+    [dataBR(e.data), qtdDe(e), num(e.valor).toFixed(2).replace(".", ","), totalDe(e).toFixed(2).replace(".", ","), cel(e.obs || "")].join(";")
+  ).join("\r\n") + "\r\n";
+  const u = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), l = document.createElement("a");
+  l.href = u; l.download = "entregas-" + hoje() + ".csv"; document.body.appendChild(l); l.click(); l.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 1000);
+  botao.textContent = "Baixado"; setTimeout(desenhar, 2500);
+}
+</script>
+</body>
+</html>
